@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lógica Difusa en Ventas + Simulador Bot</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;800&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+
+        body {
+            /* Degradado en tonos rosados y fucsias */
+            background: linear-gradient(135deg, #880e4f 0%, #d81b60 100%, #ff80ab 200%);
+            color: #ffffff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+            padding-bottom: 100px;
+        }
+
+        header { text-align: center; margin-bottom: 50px; }
+        h1 { font-size: 2.5rem; font-weight: 800; text-shadow: 2px 2px 10px rgba(0,0,0,0.3); margin-bottom: 10px; }
+        p.subtitle { font-size: 1.1rem; color: #fce4ec; font-weight: 300; }
+
+        .container { display: flex; flex-wrap: wrap; justify-content: center; gap: 30px; max-width: 1200px; }
+        
+        .card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 30px;
+            width: 320px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            transition: transform 0.3s ease;
+        }
+        .card:hover { transform: translateY(-5px); background: rgba(255, 255, 255, 0.15); }
+        .icon { font-size: 3rem; margin-bottom: 15px; display: inline-block; }
+        .card h2 { font-size: 1.5rem; margin-bottom: 15px; color: #ffb6c1; }
+        .card p { font-size: 0.95rem; line-height: 1.6; margin-bottom: 15px; color: #f8bbd0; }
+
+        .bot-example {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid #ff80ab;
+            font-size: 0.85rem;
+        }
+        .bot-example span { font-weight: 600; color: #ff80ab; }
+
+        /* --- Botón Flotante para abrir el Chat --- */
+        #chat-toggle-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #ff4081; 
+            color: white;
+            border: none;
+            border-radius: 50px;
+            padding: 15px 25px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.4);
+            z-index: 999;
+            transition: transform 0.3s, background 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        #chat-toggle-btn:hover { transform: scale(1.05); background: #f50057; }
+
+        /* --- Estilos del Chatbot --- */
+        #chat-widget {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 350px;
+            background: #ffffff;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            color: #333;
+            z-index: 1000;
+            
+            /* Animación de ocultar/mostrar */
+            opacity: 0;
+            transform: translateY(20px) scale(0.9);
+            pointer-events: none;
+            transition: all 0.3s ease;
+        }
+        
+        #chat-widget.show {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            pointer-events: all;
+        }
+
+        #chat-header {
+            background: #d81b60; 
+            color: white;
+            padding: 15px;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        #chat-close-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        #chat-close-btn:hover { color: #ffb6c1; }
+
+        #chat-box {
+            height: 250px;
+            padding: 15px;
+            overflow-y: auto;
+            background: #faf5f7; 
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .message {
+            max-width: 80%;
+            padding: 10px 15px;
+            border-radius: 15px;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+        .msg-bot { background: #fce4ec; color: #880e4f; align-self: flex-start; border-bottom-left-radius: 2px; }
+        .msg-user { background: #ff4081; color: white; align-self: flex-end; border-bottom-right-radius: 2px; }
+        
+        #chat-input-area { display: flex; border-top: 1px solid #f8bbd0; }
+        #chat-input { flex: 1; padding: 12px; border: none; outline: none; font-size: 0.9rem; }
+        #send-btn { background: #d81b60; color: white; border: none; padding: 0 20px; cursor: pointer; font-weight: 600; }
+        #send-btn:hover { background: #ad1457; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🤖 Lógica Difusa en Ventas</h1>
+        <p class="subtitle">Evaluando la intención del cliente con grados de verdad</p>
+    </header>
+
+    <div class="container">
+        <!-- Operación AND -->
+        <div class="card">
+            <div class="icon">🔍</div>
+            <h2>Intersección (AND)</h2>
+            <p>Se toma el <strong>Mínimo</strong>. Exige que el cliente cumpla múltiples condiciones a la vez.</p>
+            <div class="bot-example">
+                <span>Prueba en el bot:</span><br>Escribe <code>AND 0.8 0.4</code>
+            </div>
+        </div>
+
+        <!-- Operación OR -->
+        <div class="card">
+            <div class="icon">🎁</div>
+            <h2>Unión (OR)</h2>
+            <p>Se toma el <strong>Máximo</strong>. Permite al bot ser flexible con el cliente.</p>
+            <div class="bot-example">
+                <span>Prueba en el bot:</span><br>Escribe <code>OR 0.9 0.2</code>
+            </div>
+        </div>
+
+        <!-- Operación NOT -->
+        <div class="card">
+            <div class="icon">✅</div> <!-- Aquí está la palomita -->
+            <h2>Complemento (NOT)</h2>
+            <p>Se calcula como <strong>1 - Valor</strong>. Ayuda a entender lo que el cliente no quiere.</p>
+            <div class="bot-example">
+                <span>Prueba en el bot:</span><br>Escribe <code>NOT 0.1</code>
+            </div>
+        </div>
+    </div>
+
+    <!-- Botón para abrir el chat -->
+    <button id="chat-toggle-btn">💬 Probar Simulador</button>
+
+    <!-- Chatbot Widget -->
+    <div id="chat-widget">
+        <div id="chat-header">
+            <span>Simulador Lógica Difusa</span>
+            <button id="chat-close-btn" title="Cerrar">✖</button>
+        </div>
+        <div id="chat-box">
+            <div class="message msg-bot">¡Hola! Soy el Bot Difuso. Prueba mis operadores.<br><br>Escribe cosas como:<br><b>AND 0.7 0.3</b><br><b>OR 0.5 0.9</b><br><b>NOT 0.2</b></div>
+        </div>
+        <div id="chat-input-area">
+            <input type="text" id="chat-input" placeholder="Ej: AND 0.8 0.4" autocomplete="off">
+            <button id="send-btn">Enviar</button>
+        </div>
+    </div>
+
+    <script>
+        // Lógica de Mostrar/Ocultar Chatbot
+        const chatWidget = document.getElementById('chat-widget');
+        const chatToggleBtn = document.getElementById('chat-toggle-btn');
+        const chatCloseBtn = document.getElementById('chat-close-btn');
+
+        chatToggleBtn.addEventListener('click', () => {
+            chatWidget.classList.add('show');
+            chatToggleBtn.style.display = 'none'; 
+            document.getElementById('chat-input').focus();
+        });
+
+        chatCloseBtn.addEventListener('click', () => {
+            chatWidget.classList.remove('show');
+            setTimeout(() => {
+                chatToggleBtn.style.display = 'flex'; 
+            }, 300);
+        });
+
+        // Lógica del Chatbot (Simulador)
+        const chatBox = document.getElementById('chat-box');
+        const chatInput = document.getElementById('chat-input');
+        const sendBtn = document.getElementById('send-btn');
+
+        function addMessage(text, sender) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${sender === 'user' ? 'msg-user' : 'msg-bot'}`;
+            msgDiv.innerHTML = text;
+            chatBox.appendChild(msgDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function processFuzzyLogic(input) {
+            const text = input.toUpperCase().trim();
+            const parts = text.split(' ');
+            
+            if (parts.length === 0) return "No entendí. Usa AND, OR o NOT.";
+
+            const command = parts[0];
+            const val1 = parseFloat(parts[1]);
+            const val2 = parseFloat(parts[2]);
+
+            if (command === 'NOT') {
+                if (isNaN(val1) || val1 < 0 || val1 > 1) return "Para NOT, ingresa un valor entre 0 y 1. Ej: NOT 0.3";
+                const result = (1 - val1).toFixed(2);
+                return `Operación: <b>NOT ${val1}</b><br>Fórmula: 1 - ${val1}<br>Resultado: <b>${result}</b>`;
+            } 
+            else if (command === 'AND' || command === 'OR') {
+                if (isNaN(val1) || isNaN(val2) || val1 < 0 || val1 > 1 || val2 < 0 || val2 > 1) {
+                    return `Para ${command}, ingresa dos valores entre 0 y 1. Ej: ${command} 0.8 0.4`;
+                }
+                
+                if (command === 'AND') {
+                    const result = Math.min(val1, val2).toFixed(2);
+                    return `Operación: <b>AND ${val1} ${val2}</b><br>Fórmula: MIN(${val1}, ${val2})<br>Resultado: <b>${result}</b>`;
+                } else {
+                    const result = Math.max(val1, val2).toFixed(2);
+                    return `Operación: <b>OR ${val1} ${val2}</b><br>Fórmula: MAX(${val1}, ${val2})<br>Resultado: <b>${result}</b>`;
+                }
+            } else {
+                return "Comando no reconocido. Por favor usa <b>AND</b>, <b>OR</b> o <b>NOT</b> seguido de valores entre 0 y 1.";
+            }
+        }
+
+        function handleSend() {
+            const text = chatInput.value;
+            if (text.trim() === '') return;
+            
+            addMessage(text, 'user');
+            chatInput.value = '';
+            
+            setTimeout(() => {
+                const response = processFuzzyLogic(text);
+                addMessage(response, 'bot');
+            }, 500);
+        }
+
+        sendBtn.addEventListener('click', handleSend);
+        chatInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') handleSend();
+        });
+    </script>
+</body>
+</html>
